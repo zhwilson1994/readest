@@ -68,13 +68,13 @@ jobs:
           APPLE_SIGNING_IDENTITY: "-"
         run: |
           cd apps/readest-app
-          pnpm tauri build --target aarch64-apple-darwin --config src-tauri/tauri.unsigned.conf.json
+          pnpm tauri build --target aarch64-apple-darwin --bundles app --config src-tauri/tauri.unsigned.conf.json
 
       - name: Stage artifacts
         run: |
           set -euo pipefail
           mkdir -p dist-macos
-          find target/aarch64-apple-darwin/release/bundle -maxdepth 3 -type f -name '*.dmg' -print -exec cp {} dist-macos/ \;
+          find target/aarch64-apple-darwin/release/bundle -maxdepth 3 -type f -name '*.dmg' -print -exec cp {} dist-macos/ \; || true
           APP=target/aarch64-apple-darwin/release/bundle/macos/Readest.app
           test -d "$APP"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "dist-macos/Readest_0.12.26_aarch64.app.zip"
