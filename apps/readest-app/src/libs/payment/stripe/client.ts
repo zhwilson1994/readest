@@ -120,7 +120,7 @@ export const redirectToStripePortal = async (url: string): Promise<void> => {
 
 export const handleStripeCheckoutError = (error: string) => {
   console.error(error);
-  posthog.capture('checkout_error', { error });
+  if (posthog.__loaded) posthog.capture('checkout_error', { error });
 };
 
 export const getSubscriptionSuccessUrl = (sessionId: string) => {

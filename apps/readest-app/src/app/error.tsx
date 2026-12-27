@@ -22,7 +22,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
   }, [appService]);
 
   useEffect(() => {
-    posthog.captureException(error);
+    if (posthog.__loaded) posthog.captureException(error);
     handleGlobalError(error);
   }, [appService, error]);
 

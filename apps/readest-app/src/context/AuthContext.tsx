@@ -53,7 +53,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.setItem('token', access_token);
       localStorage.setItem('refresh_token', refresh_token);
       localStorage.setItem('user', JSON.stringify(user));
-      posthog.identify(user.id);
+      if (posthog.__loaded) posthog.identify(user.id);
       setToken(access_token);
       setUser(user);
     };

@@ -6,12 +6,23 @@ import { PostHogProvider } from 'posthog-js/react';
 import { applyPostHogConsent, getTelemetryDecision } from '@/utils/telemetry';
 import { getAppVersion } from '@/utils/version';
 
+const decodeBase64 = (value?: string) => {
+  if (!value) return '';
+  try {
+    return atob(value);
+  } catch {
+    return '';
+  }
+};
+
+// Telemetry is disabled for this build: without PostHog defaults (see .env),
+// posthogKey is empty and initPostHog() is a no-op, so nothing is sent.
 const posthogUrl =
   process.env['NEXT_PUBLIC_POSTHOG_HOST'] ||
-  atob(process.env['NEXT_PUBLIC_DEFAULT_POSTHOG_URL_BASE64']!);
+  decodeBase64(process.env['NEXT_PUBLIC_DEFAULT_POSTHOG_URL_BASE64']);
 const posthogKey =
   process.env['NEXT_PUBLIC_POSTHOG_KEY'] ||
-  atob(process.env['NEXT_PUBLIC_DEFAULT_POSTHOG_KEY_BASE64']!);
+  decodeBase64(process.env['NEXT_PUBLIC_DEFAULT_POSTHOG_KEY_BASE64']);
 
 let initialized = false;
 

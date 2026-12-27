@@ -29,7 +29,7 @@ export const rollIntoTelemetryPromptBucket = (rng: () => number = Math.random) =
 };
 
 export const captureEvent = (event: string, properties?: Record<string, unknown>) => {
-  if (!hasOptedOutTelemetry()) {
+  if (posthog.__loaded && !hasOptedOutTelemetry()) {
     posthog.capture(event, properties);
   }
 };
