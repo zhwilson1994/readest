@@ -1,0 +1,97 @@
+name: Build macOS ARM64 self-hosted
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-macos-arm64-selfhosted
+  cancel-in-progress: true
+
+jobs:
+  build-macos-arm64:
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.1
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Rust (aarch64-apple-darwin)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Copy pdfjs / vendor assets
+        run: pnpm --filter @readest/readest-app setup-vendors
+
+      - name: Write self-hosted build env
+        env:
+          SELF_HOSTED_URL: ${{ secrets.SELF_HOSTED_URL }}
+          SELF_HOSTED_ANON_KEY: ${{ secrets.SELF_HOSTED_ANON_KEY }}
+        run: |
+          if [ -z "$SELF_HOSTED_URL" ] || [ -z "$SELF_HOSTED_ANON_KEY" ]; then
+            echo "::error::Set repository secrets SELF_HOSTED_URL and SELF_HOSTED_ANON_KEY first"
+            exit 1
+          fi
+          SELF_HOSTED_URL="${SELF_HOSTED_URL%/}"
+          cat > apps/readest-app/.env.local <<ENVEOF
+          NEXT_PUBLIC_DISABLE_UPDATER=true
+          NEXT_PUBLIC_SELF_HOSTED=true
+          NEXT_PUBLIC_SUPABASE_URL=${SELF_HOSTED_URL}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY=${SELF_HOSTED_ANON_KEY}
+          NEXT_PUBLIC_API_BASE_URL=${SELF_HOSTED_URL}
+          NEXT_PUBLIC_OBJECT_STORAGE_TYPE=s3
+          NEXT_PUBLIC_STORAGE_FIXED_QUOTA=1099511627776
+          NEXT_PUBLIC_TRANSLATION_FIXED_QUOTA=50000
+          ENVEOF
+          cat > apps/readest-app/src-tauri/tauri.unsigned.conf.json <<'CONFEOF'
+          {
+            "bundle": {
+              "createUpdaterArtifacts": false
+            }
+          }
+          CONFEOF
+
+      - name: Build arm64 app and dmg (ad-hoc signed)
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+          APPLE_SIGNING_IDENTITY: "-"
+        run: |
+          cd apps/readest-app
+          pnpm tauri build --target aarch64-apple-darwin --config src-tauri/tauri.unsigned.conf.json
+
+      - name: Stage artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p dist-macos
+          find target/aarch64-apple-darwin/release/bundle -maxdepth 3 -type f -name '*.dmg' -print -exec cp {} dist-macos/ \;
+          APP=target/aarch64-apple-darwin/release/bundle/macos/Readest.app
+          test -d "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "dist-macos/Readest_0.12.26_aarch64.app.zip"
+          shasum -a 256 dist-macos/* > dist-macos/SHA256SUMS.txt
+          ls -lh dist-macos
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: readest-macos-arm64-selfhosted
+          path: dist-macos/*
+          if-no-files-found: error
