@@ -74,11 +74,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist-macos
-          find target/aarch64-apple-darwin/release/bundle -maxdepth 3 -type f -name '*.dmg' -print -exec cp {} dist-macos/ \; || true
           APP=target/aarch64-apple-darwin/release/bundle/macos/Readest.app
           test -d "$APP"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "dist-macos/Readest_0.12.26_aarch64.app.zip"
-          shasum -a 256 dist-macos/* > dist-macos/SHA256SUMS.txt
+          rm -rf dmg-staging
+          mkdir -p dmg-staging
+          cp -R "$APP" dmg-staging/
+          ln -s /Applications dmg-staging/Applications
+          hdiutil create -volname "Readest" -srcfolder dmg-staging -ov -format UDZO "dist-macos/Readest_0.12.26_aarch64.dmg"
+          rm -rf dmg-staging
+          (cd dist-macos && shasum -a 256 Readest_0.12.26_aarch64.app.zip Readest_0.12.26_aarch64.dmg > SHA256SUMS.txt)
           ls -lh dist-macos
 
       - name: Upload artifacts
